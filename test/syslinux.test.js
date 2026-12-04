@@ -11,6 +11,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const S = require('../plugin/lib/syslinux');
+const G = require('../plugin/lib/grub');
 const { createRunners } = require('../plugin/lib/runners');
 const P = require('../plugin/lib/profile');
 const { fixture, skip } = require('./fixtures');
@@ -250,6 +251,45 @@ test('apply on a UEFI boot: GRUB detected, syslinux.cfg never touched, the kerne
     assert.equal(report.rebootNeeded, true);
     const quiet = await r.apply(P.plan(P.defaults(), probe), probe, {});
     assert.deepEqual(quiet.boot, { loader: 'grub', inEffect: true });
+});
+
+// Measured on the VirtualBox guest (VMSVGA, no KMS driver, stock grub.cfg): GRUB sets
+// the size the boot file names (1280x720 came up as efifb 1280x720) and keeps its own
+// mode without a word when the firmware does not list it (1366x768 came up as
+// 1024x768). The firmware framebuffer is the only record of which happened.
+test('apply on a UEFI guest with a fixed resolution: the firmware framebuffer tells whether the boot screens got the size', async () => {
+    const bootFile = (gfxpayload) => G.render({ plymouth: 0, fbcon: 0, video: {}, gfxpayload });
+    const run = async ({ want, onDisk, fbName = 'EFI VGA', fbSize }) => {
+        const m = machine({ efi: true, files: { '/proc/cmdline': 'BOOT_IMAGE=/vmlinuz ' + PARAMS + ' plymouth=0 video=efifb fbcon=rotate:0\n', [G.PATH]: bootFile(onDisk), '/sys/class/graphics/fb0/name': fbName + '\n', '/sys/class/graphics/fb0/virtual_size': fbSize + '\n' } });
+        const r = createRunners(m);
+        const probe = await r.probe();
+        const cfg = P.defaults();
+        if (want) cfg.profiles.default.virtual = { enabled: true, resolution: want };
+        const report = await r.apply(P.plan(cfg, probe), probe, {});
+        return { probe, report, said: report.warnings.filter((w) => /boot screens/.test(w)) };
+    };
+
+    const refused = await run({ want: '1366x768', onDisk: '1366x768', fbSize: '1024,768' });
+    assert.equal(refused.probe.bootFramebuffer, '1024x768');
+    assert.equal(refused.said.length, 1);
+    assert.match(refused.said[0], /1024x768, not the fixed 1366x768/);
+    assert.deepEqual(refused.report.changed.filter((c) => c === 'rotation.cfg'), [], 'the file already asks for the size; nothing to write');
+    assert.deepEqual(refused.report.boot, { loader: 'grub', inEffect: true });
+
+    const granted = await run({ want: '1280x720', onDisk: '1280x720', fbSize: '1280,720' });
+    assert.equal(granted.probe.bootFramebuffer, '1280x720');
+    assert.deepEqual(granted.said, []);
+
+    const justSaved = await run({ want: '1280x720', onDisk: 'keep', fbSize: '1024,768' });
+    assert.deepEqual(justSaved.said, [], 'the size was written by this apply; the restart it asks for comes first');
+    assert.equal(justSaved.report.rebootNeeded, true);
+
+    const kms = await run({ want: '1280x720', onDisk: '1280x720', fbName: 'vboxvideodrmfb', fbSize: '1024,768' });
+    assert.equal(kms.probe.bootFramebuffer, null, 'a driver framebuffer says nothing about the hand-over');
+    assert.deepEqual(kms.said, []);
+
+    const off = await run({ want: null, onDisk: undefined, fbSize: '1024,768' });
+    assert.deepEqual(off.said, [], 'no fixed resolution, nothing to compare');
 });
 
 test('apply where neither boot file exists: said once as a warning, nothing written, no reboot asked', async () => {

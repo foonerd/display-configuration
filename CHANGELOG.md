@@ -4,6 +4,18 @@ All notable changes to Display Configuration are recorded here. The format follo
 
 ## [Unreleased]
 
+### Fixed
+
+- Virtual machines: the fixed resolution did not reach the boot screens. The boot file carried `gfxpayload=keep`, which hands the kernel whatever mode GRUB's menu already runs in (1024x768 on the image), so the console and the boot logo stayed at that size and only the display followed the setting. The boot file now carries the size itself, which GRUB sets as it starts the kernel. UEFI boots; measured on a VirtualBox guest with the stock `grub.cfg`.
+
+### Added
+
+- A warning when the boot screens came up at a size other than the fixed resolution, as they do when the virtual machine's firmware does not offer it. The diagnostics report carries the firmware framebuffer's size.
+
+### Changed
+
+- The help text of the fixed resolution and the README say what is written and where.
+
 ## [1.1.0] - 2026-11-03
 
 The boot layer on legacy BIOS players. Found by the first community test (a Dell Latitude 3189 booting the Volumio stick in BIOS mode): on that boot path the image uses syslinux rather than GRUB, and the plugin's `rotation.cfg` was never read, so the console and the boot logo stayed unturned while everything else worked.

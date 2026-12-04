@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const P = require('../plugin/lib/profile');
 const V = require('../plugin/lib/virt');
+const G = require('../plugin/lib/grub');
 const O = require('../plugin/lib/orientation');
 const X = require('../plugin/lib/xrandr');
 const { fixture, skip } = require('./fixtures');
@@ -197,9 +198,23 @@ captured('plan: virtual guest enabled adds gfxpayload, a video mode on the KMS c
     probe.outputs[0].name = 'Virtual-1';
     const plan = P.plan(cfg, probe);
     const boot = plan.steps.find((s) => s.action === 'rotation.cfg');
-    assert.equal(boot.gfxpayload, 'keep');
+    assert.equal(boot.gfxpayload, '1280x720');
     assert.deepEqual(boot.video, { connector: 'Virtual-1', mode: '1280x720', rotate: 0 });
     assert.ok(plan.steps.some((s) => s.action === 'fixed-resolution' && s.resolution === '1280x720'));
+});
+
+// The file measured on the VirtualBox guest (VMSVGA, stock grub.cfg): with this text
+// the kernel came up at efifb 1280x720; with gfxpayload=keep it stayed at GRUB's own
+// 1024x768, because keep hands over whatever mode the menu already runs in.
+test('plan: a fixed resolution reaches GRUB as the size itself, with and without X, on a guest whose output names no connector', () => {
+    const cfg = P.defaults();
+    cfg.profiles.default.virtual = { enabled: true, resolution: '1280x720' };
+    const legacy = { name: 'default', connected: true, panelOrientation: null, rotationsSupported: ['normal'], properties: {}, currentMode: { width: 1280, height: 720 } };
+    for (const probe of [{ outputs: [], inputs: [] }, { outputs: [legacy], inputs: [] }]) {
+        const boot = P.plan(cfg, probe).steps.find((s) => s.action === 'rotation.cfg');
+        assert.equal(boot.video, null);
+        assert.equal(G.render({ plymouth: boot.plymouth, fbcon: boot.fbcon, video: boot.video || {}, gfxpayload: boot.gfxpayload }), 'set screen=plymouth=0\nset efifb=video=efifb\nset fbcon=fbcon=rotate:0\nset gfxpayload=1280x720\n');
+    }
 });
 
 test('virt: classification from systemd-detect-virt first, DMI second', () => {

@@ -18,7 +18,7 @@ The settings page is built from what the player has: one section per connected s
 
 **Screensaver and brightness.** The screen off (DPMS) or xscreensaver after a timeout, held off while music plays if wanted. The cursor hidden when idle. Brightness through the backlight where the device has one, in software otherwise. A button turns the screen off now. A laptop's lid turns the screen off and on.
 
-**Virtual machine.** The hypervisor is recognised (VirtualBox, VMware, QEMU/KVM, Hyper-V, Xen, Parallels). A fixed resolution is written to the display server's configuration and the kernel line so the guest boots with a usable screen.
+**Virtual machine.** The hypervisor is recognised (VirtualBox, VMware, QEMU/KVM, Hyper-V, Xen, Parallels). A fixed resolution is written to the display server's configuration and to the boot file. On a UEFI boot GRUB starts the kernel at that size, so the console, the boot logo and the display agree; when the virtual machine's firmware does not offer the size, the boot screens keep the bootloader's own and the plugin says so.
 
 **Backup and reset.** Backups hold every profile and setting; they live under Internal Storage (`/data/INTERNAL/display_configuration/backups`) and survive uninstalling the plugin. Restore applies at once. Reset returns to the defaults.
 
@@ -54,7 +54,7 @@ After updating, restart Volumio (or reboot) so the new version is the one runnin
 | Boot-time rotation, UEFI | `/data/plugins/user_interface/display_configuration/rotation.cfg`, read by the image's GRUB configuration at boot to set the console and boot logo orientation |
 | Boot-time rotation, legacy BIOS | the `APPEND` line of `/boot/syslinux.cfg` carries `plymouth=`, `video=` and `fbcon=rotate:`; the stock line is kept as `/boot/syslinux.cfg.display-configuration.bak` |
 | Touch persistence | `/etc/X11/xorg.conf.d/95-display-configuration-touch.conf` |
-| Fixed resolution | `/etc/X11/xorg.conf.d/90-display-configuration-resolution.conf` |
+| Fixed resolution | `/etc/X11/xorg.conf.d/90-display-configuration-resolution.conf` for the display; `set gfxpayload=` in `rotation.cfg` for the boot screens (UEFI) |
 | Root helper | `/usr/local/bin/display-configuration-root`, allowed to the `volumio` user by `/etc/sudoers.d/volumio-user-display_configuration`; the only thing the plugin runs as root |
 | Display session | `volumio-kiosk.service`; log: `journalctl -u volumio-kiosk` and `/var/log/volumiokiosk.log` |
 | Diagnostic report | `/tmp/volumio-display-diagnostics.txt` |
