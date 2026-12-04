@@ -4,6 +4,10 @@ All notable changes to Display Configuration are recorded here. The format follo
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-04
+
+The fixed resolution on virtual machines, at boot. Found on a VirtualBox guest after a Volumio update put the stock `grub.cfg` back: the display kept the chosen size and the boot screens did not.
+
 ### Fixed
 
 - Virtual machines: the fixed resolution did not reach the boot screens. The boot file carried `gfxpayload=keep`, which hands the kernel whatever mode GRUB's menu already runs in (1024x768 on the image), so the console and the boot logo stayed at that size and only the display followed the setting. The boot file now carries the size itself, which GRUB sets as it starts the kernel. UEFI boots; measured on a VirtualBox guest with the stock `grub.cfg`.
